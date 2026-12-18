@@ -120,12 +120,19 @@ class BeliefCSPDefender:
             observation, suspects, observation.patched, observation.firewalls
         )
         net = observation.network
+        max_belief = max(belief) if belief else 0.0
+        confident = observation.intruder_known_at is not None or max_belief >= 0.55
+        remaining_turns = max(1, self._game.turn_limit - observation.turn + 1)
 
-        best_action: Action = planned[0]
-        best_score = -1.0
+        best_action: Action = Pass()
+        best_score = 0.25
 
         for action in planned:
             if isinstance(action, Firewall):
+                touches_jewel = net.jewel in (action.a, action.b)
+                # Information-Value Gating: don't burn Firewalls blindly when uncertain
+                if not confident and not touches_jewel:
+                    continue
                 after = self._expected_cost(
                     observation,
                     suspects,
@@ -133,10 +140,14 @@ class BeliefCSPDefender:
                     observation.firewalls | {(action.a, action.b)},
                 )
                 gain = after - base_cost
-                # Prioritize cutting links near the jewel or right in front of the intruder
                 proximity = 1.5 * (belief[action.a] + belief[action.b])
-                jewel_bonus = 0.8 if net.jewel in (action.a, action.b) else 0.0
-                score = gain * 2.2 + proximity + jewel_bonus
+                jewel_bonus = 1.2 if touches_jewel else 0.0
+                # Ambush-by-Hardness: favour cutting links off high-hardness nodes
+                ambush_bonus = (
+                    1.5 if (net.hardness[action.a] >= 2 or net.hardness[action.b] >= 2) else 0.0
+                )
+                survival_bonus = 6.0 if after >= remaining_turns else 0.0
+                score = gain * 2.2 + proximity + jewel_bonus + ambush_bonus + survival_bonus
             elif isinstance(action, Patch):
                 after = self._expected_cost(
                     observation,
@@ -145,15 +156,24 @@ class BeliefCSPDefender:
                     observation.firewalls,
                 )
                 gain = after - base_cost
-                jewel_bonus = 1.0 if action.machine == net.jewel else 0.0
-                score = gain * 2.0 + 1.2 * belief[action.machine] + jewel_bonus
+                jewel_bonus = 2.0 if action.machine == net.jewel else 0.0
+                ambush_bonus = 1.5 if net.hardness[action.machine] >= 2 else 0.0
+                survival_bonus = 5.0 if after >= remaining_turns else 0.0
+                score = (
+                    gain * 2.0
+                    + 1.2 * belief[action.machine]
+                    + jewel_bonus
+                    + ambush_bonus
+                    + survival_bonus
+                )
             elif isinstance(action, Honeypot):
-                # Reward traps placed directly on the intruder's likely next step
+                # Place Honeypots early on busy interior nodes ahead of the intruder
                 next_hit = sum(
                     belief[nbr] / max(1, len(net.neighbours(nbr)))
                     for nbr in net.neighbours(action.machine)
                 )
-                score = next_hit * self._game.honeypot_delay_turns * 3.0
+                early_bonus = 1.5 if observation.turn <= 4 else 0.0
+                score = next_hit * self._game.honeypot_delay_turns * 3.5 + early_bonus
             else:
                 score = -1.0
 

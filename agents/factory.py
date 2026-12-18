@@ -5,6 +5,7 @@ from typing import Literal
 
 import numpy as np
 
+from agents.adaptive_attacker import AdaptiveAttacker
 from agents.base import AttackerAgent, DefenderAgent
 from agents.belief_csp_defender import BeliefCSPDefender
 from agents.belief_defender import load_sensor_rates
@@ -24,7 +25,7 @@ from ml.sensor import ClassifierSensor
 from search.evaluation import DEFAULT_WEIGHTS, EvalWeights
 from utils.paths import DATA_DIR
 
-DifficultyTier = Literal["easy", "standard", "hard"]
+DifficultyTier = Literal["easy", "standard", "hard", "adaptive"]
 
 _CACHED_SENSOR: ClassifierSensor | None = None
 _CACHED_RATES: SensorConfig | None = None
@@ -87,6 +88,15 @@ def build_match_agents(
             sensor_rates=rates,
             attacker_label="Greedy A* Attacker",
             defender_label="Static Defender",
+        )
+    if difficulty == "adaptive":
+        return MatchAgents(
+            attacker=AdaptiveAttacker(time_budget=0.35, weights=weights),
+            defender=BeliefCSPDefender(rates=rates),
+            sensor=sensor,
+            sensor_rates=rates,
+            attacker_label="Adaptive Attacker (A* + Minimax)",
+            defender_label="Belief + CSP (MAC) Defender",
         )
     if difficulty == "hard":
         return MatchAgents(
