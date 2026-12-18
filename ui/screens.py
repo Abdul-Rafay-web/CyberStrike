@@ -612,6 +612,35 @@ def draw_game_setup_screen(
         draw_tactical_button(surface, spec, palette, fonts, vault, hovered=hovered_id == bid)
         buttons.append(spec)
 
+    y += ((len(MAP_PRESETS) + 1) // 2) * 42 + 12
+    surface.blit(
+        fonts.get("heading", 12, bold=True).render(
+            "6. AI DIFFICULTY & STRATEGY", True, palette.muted
+        ),
+        (inner.left, y),
+    )
+    y += 22
+    dw = (inner.width - 24) // 4
+    for idx, (did, dlbl, dvar) in enumerate(
+        (
+            ("easy", "EASY (A*)", "cyan"),
+            ("standard", "STANDARD (d=3)", "amber"),
+            ("hard", "HARD (d=4)", "red"),
+            ("adaptive", "ADAPTIVE AI", "violet"),
+        )
+    ):
+        bid = f"setup_diff_{did}"
+        spec = ButtonSpec(
+            id=bid,
+            rect=pygame.Rect(inner.left + idx * (dw + 8), y, dw, 36),
+            label=dlbl,
+            variant=dvar,  # type: ignore[arg-type]
+            armed=cfg.difficulty == did,
+            font_size=11,
+        )
+        draw_tactical_button(surface, spec, palette, fonts, vault, hovered=hovered_id == bid)
+        buttons.append(spec)
+
     start_btn = ButtonSpec(
         id="setup_start",
         rect=pygame.Rect(inner.right - 220, inner.bottom - 48, 220, 44),

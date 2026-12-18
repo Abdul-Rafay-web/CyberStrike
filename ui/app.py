@@ -1196,6 +1196,10 @@ class CyberStrikeApp:
             self.setup_cfg.side = Side.DEFENDER
         elif bid == "setup_side_attacker":
             self.setup_cfg.side = Side.ATTACKER
+        elif bid.startswith("setup_diff_"):
+            diff_val = bid.removeprefix("setup_diff_")
+            if diff_val in ("easy", "standard", "hard", "adaptive"):
+                self.setup_cfg.difficulty = diff_val  # type: ignore[assignment]
         elif bid == "setup_seed_dec":
             self.setup_cfg.seed = max(1, self.setup_cfg.seed - 1)
         elif bid == "setup_seed_inc":

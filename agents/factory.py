@@ -131,7 +131,15 @@ def build_random_match_agents(agent_rng: np.random.Generator) -> MatchAgents:
 
 
 def attacker_telemetry_summary(attacker: AttackerAgent) -> str | None:
-    """Read live Minimax Alpha-Beta search stats (read-only) for HUD diagnostics."""
+    """Read live Minimax / Adaptive search stats (read-only) for HUD diagnostics."""
+    if isinstance(attacker, AdaptiveAttacker):
+        if attacker.last_report is not None:
+            rep = attacker.last_report
+            return (
+                f"ADAPTIVE [{attacker.last_mode}] | NODES:{rep.nodes} | "
+                f"PRUNED:{rep.cutoffs} ({rep.seconds * 1000:.0f}ms)"
+            )
+        return f"ADAPTIVE [{attacker.last_mode}]"
     if isinstance(attacker, MinimaxAttacker) and attacker.last_report is not None:
         rep = attacker.last_report
         return (
